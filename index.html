@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ShiftSync</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#f7f6f3;--surface:#ffffff;--surface2:#f0efe9;--border:#e4e2da;--border2:#d4d2ca;
+  --text:#1a1917;--muted:#7a7870;--dim:#b0aea6;
+  --accent:#2d6a4f;--accent-light:#d8f3dc;
+  --accent2:#e76f51;--accent2-light:#fde8e2;
+  --warn:#f4a261;--warn-light:#fef0e2;
+  --blue:#264653;--blue-light:#e0eaed;
+  --shadow:0 1px 3px rgba(0,0,0,0.06),0 4px 16px rgba(0,0,0,0.04);
+  --shadow-lg:0 4px 24px rgba(0,0,0,0.1);
+}
+html,body,#root{height:100%;font-family:'Plus Jakarta Sans',sans-serif;background:var(--bg);color:var(--text)}
+button{cursor:pointer;font-family:inherit;border:none;background:none}
+input,select{font-family:inherit}
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState } = React;
+
+const EMPLOYEES = [
+  {id:1,name:"Sarah Chen",   role:"Server",    avatar:"SC",color:"#2d6a4f",status:"active"},
+  {id:2,name:"Marcus Reid",  role:"Cook",      avatar:"MR",color:"#e76f51",status:"active"},
+  {id:3,name:"Priya Sharma", role:"Host",      avatar:"PS",color:"#264653",status:"active"},
+  {id:4,name:"Jake Torres",  role:"Bartender", avatar:"JT",color:"#f4a261",status:"active"},
+  {id:5,name:"Aisha Johnson",role:"Server",    avatar:"AJ",color:"#6d6875",status:"active"},
+  {id:6,name:"Tom Walsh",    role:"Cook",      avatar:"TW",color:"#457b9d",status:"inactive"},
+];
+
+const DAYS=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+const FULL_DAYS=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
+
+const SHIFTS_INIT=[
+  {id:1, employeeId:1,day:0,start:"09:00",end:"17:00",role:"Server",   status:"approved"},
+  {id:2, employeeId:2,day:0,start:"10:00",end:"18:00",role:"Cook",     status:"approved"},
+  {id:3, employeeId:3,day:0,start:"11:00",end:"19:00",role:"Host",     status:"pending"},
+  {id:4, employeeId:1,day:1,start:"09:00",end:"17:00",role:"Server",   status:"approved"},
+  {id:5, employeeId:4,day:1,start:"14:00",end:"22:00",role:"Bartender",status:"approved"},
+  {id:6, employeeId:5,day:1,start:"09:00",end:"17:00",role:"Server",   status:"pending"},
+  {id:7, employeeId:2,day:2,start:"10:00",end:"18:00",role:"Cook",     status:"approved"},
+  {id:8, employeeId:3,day:2,start:"11:00",end:"19:00",role:"Host",     status:"approved"},
+  {id:9, employeeId:1,day:2,start:"09:00",end:"13:00",role:"Server",   status:"approved"},
+  {id:10,employeeId:4,day:3,start:"16:00",end:"23:00",role:"Bartender",status:"approved"},
+  {id:11,employeeId:5,day:3,start:"09:00",end:"17:00",role:"Server",   status:"approved"},
+  {id:12,employeeId:2,day:3,start:"10:00",end:"18:00",role:"Cook",     status:"pending"},
+  {id:13,employeeId:1,day:4,start:"09:00",end:"17:00",role:"Server",   status:"approved"},
+  {id:14,employeeId:3,day:4,start:"11:00",end:"19:00",role:"Host",     status:"approved"},
+  {id:15,employeeId:4,day:5,start:"14:00",end:"23:00",role:"Bartender",status:"approved"},
+  {id:16,employeeId:1,day:5,start:"10:00",end:"18:00",role:"Server",   status:"approved"},
+  {id:17,employeeId:5,day:5,start:"12:00",end:"20:00",role:"Server",   status:"approved"},
+  {id:18,employeeId:2,day:5,start:"10:00",end:"18:00",role:"Cook",     status:"approved"},
+  {id:19,employeeId:4,day:6,start:"14:00",end:"23:00",role:"Bartender",status:"approved"},
+  {id:20,employeeId:3,day:6,start:"11:00",end:"19:00",role:"Host",     status:"pending"},
+  {id:21,employeeId:1,day:6,start:"09:00",end:"17:00",role:"Server",   status:"approved"},
+  {id:22,employeeId:1,day:6,start:"14:00",end:"22:00",role:"Server",   status:"approved"},
+];
+
+const AVAIL_INIT={
+  1:{0:true, 1:true, 2:true, 3:false,4:true, 5:true, 6:false},
+  2:{0:true, 1:false,2:true, 3:true, 4:false,5:true, 6:true},
+  3:{0:true, 1:true, 2:true, 3:false,4:true, 5:false,6:true},
+  4:{0:false,1:true, 2:false,3:true, 4:false,5:true, 6:true},
+  5:{0:true, 1:true, 2:false,3:true, 4:true, 5:true, 6:false},
+  6:{0:true, 1:false,2:true, 3:false,4:true, 5:false,6:true},
+};
+
+function toMins(t){const[h,m]=t.split(":").map(Number);return h*60+m;}
+
+function detectConflicts(shifts){
+  const c=new Set();
+  shifts.forEach(a=>{
+    shifts.forEach(b=>{
+      if(a.id===b.id||a.employeeId!==b.employeeId||a.day!==b.day)return;
+      if(toMins(a.start)<toMins(b.end)&&toMins(a.end)>toMins(b.start)){c.add(a.id);c.add(b.id);}
+    });
+  });
+  return c;
+}
+
+// ── Shared UI ──
+function Av({emp,size=32}){
+  return <div style={{width:size,height:size,borderRadius:"50%",background:emp.color,display:"flex",alignItems:"center",justifyContent:"center",fontSize:size*.35,fontWeight:600,color:"#fff",flexShrink:0,fontFamily:"'JetBrains Mono',monospace"}}>{emp.avatar}</div>;
+}
+function Chip({label,color,bg,style={}}){
+  return <span style={{display:"inline-flex",alignItems:"center",padding:"2px 8px",borderRadius:4,fontSize:11,fontWeight:600,letterSpacing:"0.04em",textTransform:"uppercase",color,background:bg,fontFamily:"'JetBrains Mono',monospace",...style}}>{label}</span>;
+}
+function Dlg({open,onClose,title,children}){
+  if(!open)return null;
+  return <div onClick={onClose} style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.35)",zIndex:1000,display:"flex",alignItems:"center",justifyContent:"center",backdropFilter:"blur(2px)"}}>
+    <div onClick={e=>e.stopPropagation()} style={{background:"var(--surface)",borderRadius:12,padding:28,width:"100%",maxWidth:480,boxShadow:"var(--shadow-lg)",border:"1px solid var(--border)"}}>
+      <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:20}}>
+        <span style={{fontWeight:700,fontSize:16}}>{title}</span>
+        <button onClick={onClose} style={{width:28,height:28,borderRadius:6,background:"var(--surface2)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:16,color:"var(--muted)"}}>×</button>
+      </div>
+      {children}
+    </div>
+  </div>;
+}
+function Lbl({children}){return <label style={{fontSize:12,fontWeight:600,display:"block",marginBottom:6}}>{children}</label>;}
+function Inp(props){return <input {...props} style={{width:"100%",padding:"9px 12px",border:"1px solid var(--border)",borderRadius:8,background:"var(--surface2)",fontSize:13,color:"var(--text)",...props.style}}/>;}
+function Sel({children,...props}){return <select {...props} style={{width:"100%",padding:"9px 12px",border:"1px solid var(--border)",borderRadius:8,background:"var(--surface2)",fontSize:13,color:"var(--text)",...props.style}}>{children}</select>;}
+
+// ── Sidebar ──
+function Sidebar({view,setView,role,setRole,pending}){
+  const nav=[
+    {id:"dashboard",icon:"▦",label:"Dashboard"},
+    {id:"schedule", icon:"⊞",label:"Schedule"},
+    {id:"roster",   icon:"⊙",label:"Roster"},
+    {id:"availability",icon:"◷",label:"Availability"},
+    ...(role==="manager"?[{id:"approvals",icon:"✓",label:"Approvals",badge:pending}]:[]),
+  ];
+  return <aside style={{width:220,background:"var(--surface)",borderRight:"1px solid var(--border)",display:"flex",flexDirection:"column",flexShrink:0}}>
+    <div style={{padding:"20px 20px 16px",borderBottom:"1px solid var(--border)"}}>
+      <div style={{display:"flex",alignItems:"center",gap:10}}>
+        <div style={{width:32,height:32,background:"var(--accent)",borderRadius:8,display:"flex",alignItems:"center",justifyContent:"center"}}>
+          <span style={{color:"#fff",fontSize:14,fontWeight:700}}>S</span>
+        </div>
+        <div>
+          <div style={{fontWeight:700,fontSize:15,letterSpacing:"-0.02em"}}>ShiftSync</div>
+          <div style={{fontSize:11,color:"var(--muted)",fontFamily:"'JetBrains Mono',monospace"}}>v1.0</div>
+        </div>
+      </div>
+    </div>
+
+    <div style={{padding:"12px 16px",borderBottom:"1px solid var(--border)"}}>
+      <div style={{fontSize:10,fontFamily:"'JetBrains Mono',monospace",color:"var(--muted)",textTransform:"uppercase",letterSpacing:"0.1em",marginBottom:6}}>Viewing as</div>
+      <div style={{display:"flex",background:"var(--surface2)",borderRadius:6,padding:2}}>
+        {["manager","employee"].map(r=>(
+          <button key={r} onClick={()=>setRole(r)} style={{flex:1,padding:"5px 0",borderRadius:4,fontSize:11,fontWeight:600,transition:"all 0.15s",background:r===role?"var(--surface)":"transparent",color:r===role?"var(--text)":"var(--muted)",boxShadow:r===role?"0 1px 3px rgba(0,0,0,0.08)":undefined,textTransform:"capitalize"}}>{r}</button>
+        ))}
+      </div>
+    </div>
+
+    <nav style={{flex:1,padding:"8px"}}>
+      {nav.map(item=>(
+        <button key={item.id} onClick={()=>setView(item.id)} style={{width:"100%",display:"flex",alignItems:"center",gap:10,padding:"9px 12px",borderRadius:8,marginBottom:2,background:view===item.id?"var(--accent-light)":"transparent",color:view===item.id?"var(--accent)":"var(--muted)",fontWeight:view===item.id?600:400,fontSize:13,transition:"all 0.15s",textAlign:"left"}}>
+          <span style={{fontSize:14,opacity:0.8}}>{item.icon}</span>
+          <span>{item.label}</span>
+          {item.badge>0&&<span style={{marginLeft:"auto",background:"var(--accent2)",color:"#fff",borderRadius:10,padding:"1px 6px",fontSize:10,fontWeight:700}}>{item.badge}</span>}
+        </button>
+      ))}
+    </nav>
+
+    <div style={{padding:"12px 16px",borderTop:"1px solid var(--border)",display:"flex",alignItems:"center",gap:10}}>
+      <Av emp={role==="manager"?{avatar:"MG",color:"#264653"}:EMPLOYEES[0]} size={30}/>
+      <div>
+        <div style={{fontSize:12,fontWeight:600}}>{role==="manager"?"Manager":EMPLOYEES[0].name}</div>
+        <div style={{fontSize:10,color:"var(--muted)",fontFamily:"'JetBrains Mono',monospace"}}>{role}</div>
+      </div>
+    </div>
+  </aside>;
+}
+
+// ── Dashboard ──
+function Dashboard({shifts,employees,conflicts,pending}){
+  const active=employees.filter(e=>e.status==="active").length;
+  const coverage=Math.round((shifts.filter(s=>s.status==="approved").length/shifts.length)*100);
+  const weekData=DAYS.map((d,i)=>({day:d,count:shifts.filter(s=>s.day===i).length,hasConflict:[...conflicts].some(id=>shifts.find(s=>s.id===id&&s.day===i))}));
+  const maxC=Math.max(...weekData.map(d=>d.count));
+
+  const Stat=({label,val,sub,accent})=>(
+    <div style={{background:"var(--surface)",border:"1px solid var(--border)",borderRadius:12,padding:"20px 22px",boxShadow:"var(--shadow)"}}>
+      <div style={{fontSize:11,fontFamily:"'JetBrains Mono',monospace",color:"var(--muted)",textTransform:"uppercase",letterSpacing:"0.08em",marginBottom:10}}>{label}</div>
+      <div style={{fontSize:32,fontWeight:700,color:accent||"var(--text)",lineHeight:1,marginBottom:4}}>{val}</div>
+      <div style={{fontSize:12,color:"var(--muted)"}}>{sub}</div>
+    </div>
+  );
+
+  return <div style={{padding:28,overflowY:"auto",flex:1}}>
+    <div style={{marginBottom:24}}>
+      <h1 style={{fontSize:22,fontWeight:700,letterSpacing:"-0.02em",marginBottom:4}}>Dashboard</h1>
+      <p style={{fontSize:13,color:"var(--muted)"}}>Week of March 17–23, 2025</p>
+    </div>
+    <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:14,marginBottom:24}}>
+      <Stat label="Active Staff" val={active} sub={`${employees.length} total`}/>
+      <Stat label="Total Shifts" val={shifts.length} sub="this week"/>
+      <Stat label="Coverage" val={`${coverage}%`} sub="approved" accent="var(--accent)"/>
+      <Stat label="Conflicts" val={conflicts.size/2} sub="need attention" accent={conflicts.size>0?"var(--accent2)":undefined}/>
+    </div>
+    <div style={{display:"grid",gridTemplateColumns:"2fr 1fr",gap:14}}>
+      <div style={{background:"var(--surface)",border:"1px solid var(--border)",borderRadius:12,padding:"20px 22px",boxShadow:"var(--shadow)"}}>
+        <div style={{fontWeight:600,fontSize:14,marginBottom:20}}>Weekly Shift Coverage</div>
+        <div style={{display:"flex",alignItems:"flex-end",gap:12,height:130}}>
+          {weekData.map(d=>(
+            <div key={d.day} style={{flex:1,display:"flex",flexDirection:"column",alignItems:"center",gap:6}}>
+              <div style={{fontSize:10,color:"var(--muted)",fontFamily:"'JetBrains Mono',monospace"}}>{d.count}</div>
+              <div style={{width:"100%",borderRadius:"4px 4px 0 0",minHeight:4,
+                height:maxC?`${(d.count/maxC)*100}px`:"4px",
+                background:d.hasConflict?"var(--accent2)":"var(--accent)",opacity:0.7,transition:"height 0.4s"}}/>
+              <div style={{fontSize:11,color:"var(--muted)",fontWeight:500}}>{d.day}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div style={{background:"var(--surface)",border:"1px solid var(--border)",borderRadius:12,padding:"20px 22px",boxShadow:"var(--shadow)"}}>
+        <div style={{fontWeight:600,fontSize:14,marginBottom:16}}>Needs Attention</div>
+        <div style={{display:"flex",flexDirection:"column",gap:10}}>
+          {pending>0&&<div style={{display:"flex",alignItems:"center",gap:10,padding:"10px 12px",background:"var(--warn-light)",borderRadius:8,border:"1px solid var(--warn)"}}>
+            <span style={{fontSize:16}}>⏳</span>
+            <div><div style={{fontSize:12,fontWeight:600}}>{pending} Pending</div><div style={{fontSize:11,color:"var(--muted)"}}>awaiting approval</div></div>
+          </div>}
+          {conflicts.size>0&&<div style={{display:"flex",alignItems:"center",gap:10,padding:"10px 12px",background:"var(--accent2-light)",borderRadius:8,border:"1px solid var(--accent2)"}}>
+            <span style={{fontSize:16}}>⚠️</span>
+            <div><div style={{fontSize:12,fontWeight:600}}>{conflicts.size/2} Conflicts</div><div style={{fontSize:11,color:"var(--muted)"}}>overlapping shifts</div></div>
+          </div>}
+          <div style={{display:"flex",alignItems:"center",gap:10,padding:"10px 12px",background:"var(--accent-light)",borderRadius:8,border:"1px solid var(--accent)"}}>
+            <span style={{fontSize:16}}>✓</span>
+            <div><div style={{fontSize:12,fontWeight:600}}>Roster Full</div><div style={{fontSize:11,color:"var(--muted)"}}>all roles staffed</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>;
+}
+
+// ── Schedule ──
+function Schedule({shifts,setShifts,employees,conflicts,role}){
+  const [modal,setModal]=useState(null);
+  const [form,setForm]=useState({employeeId:"",start:"09:00",end:"17:00",role:"Server"});
+
+  const openAdd=(day)=>{ if(role!=="manager")return; setForm({employeeId:"",start:"09:00",end:"17:00",role:"Server"}); setModal({day,shift:null}); };
+  const openEdit=(shift)=>{ if(role!=="manager")return; setForm({employeeId:shift.employeeId,start:shift.start,end:shift.end,role:shift.role}); setModal({day:shift.day,shift}); };
+  const save=()=>{
+    if(!form.employeeId)return;
+    if(modal.shift){
+      setShifts(p=>p.map(s=>s.id===modal.shift.id?{...s,...form,employeeId:Number(form.employeeId)}:s));
+    } else {
+      setShifts(p=>[...p,{id:Date.now(),employeeId:Number(form.employeeId),day:modal.day,...form,status:"pending"}]);
+    }
+    setModal(null);
+  };
+  const del=(id)=>setShifts(p=>p.filter(s=>s.id!==id));
+
+  return <div style={{flex:1,display:"flex",flexDirection:"column",overflow:"hidden"}}>
+    <div style={{padding:"20px 28px 16px",borderBottom:"1px solid var(--border)",display:"flex",alignItems:"center",justifyContent:"space-between",flexShrink:0}}>
+      <div>
+        <h2 style={{fontSize:18,fontWeight:700,letterSpacing:"-0.02em"}}>Weekly Schedule</h2>
+        <p style={{fontSize:12,color:"var(--muted)",marginTop:2}}>March 17–23, 2025 {role==="manager"&&"· Click a day header to add a shift"}</p>
+      </div>
+      {conflicts.size>0&&<Chip label={`${conflicts.size/2} conflict${conflicts.size/2>1?"s":""}`} color="var(--accent2)" bg="var(--accent2-light)"/>}
+    </div>
+
+    <div style={{flex:1,overflowX:"auto",overflowY:"auto"}}>
+      <div style={{display:"grid",gridTemplateColumns:"140px repeat(7,1fr)",minWidth:860}}>
+        <div style={{background:"var(--surface2)",borderBottom:"1px solid var(--border)",borderRight:"1px solid var(--border)",padding:"10px 14px"}}/>
+        {DAYS.map((d,i)=>(
+          <div key={d} onClick={()=>openAdd(i)} style={{background:"var(--surface2)",borderBottom:"1px solid var(--border)",borderRight:"1px solid var(--border)",padding:"10px 12px",cursor:role==="manager"?"pointer":"default"}}
+            onMouseEnter={e=>{if(role==="manager")e.currentTarget.style.background="var(--border)";}}
+            onMouseLeave={e=>{e.currentTarget.style.background="var(--surface2)";}}>
+            <div style={{fontSize:12,fontWeight:600}}>{d}</div>
+            <div style={{fontSize:10,color:"var(--muted)",fontFamily:"'JetBrains Mono',monospace"}}>{shifts.filter(s=>s.day===i).length} shifts</div>
+            {role==="manager"&&<div style={{fontSize:10,color:"var(--accent)",marginTop:2}}>+ add</div>}
+          </div>
+        ))}
+        {employees.filter(e=>e.status==="active").map(emp=>(
+          <React.Fragment key={emp.id}>
+            <div style={{display:"flex",alignItems:"center",gap:10,padding:"10px 14px",borderBottom:"1px solid var(--border)",borderRight:"1px solid var(--border)",background:"var(--surface)"}}>
+              <Av emp={emp} size={28}/>
+              <div>
+                <div style={{fontSize:12,fontWeight:600}}>{emp.name.split(" ")[0]}</div>
+                <div style={{fontSize:10,color:"var(--muted)"}}>{emp.role}</div>
+              </div>
+            </div>
+            {DAYS.map((_,dayIdx)=>{
+              const ds=shifts.filter(s=>s.employeeId===emp.id&&s.day===dayIdx);
+              return <div key={dayIdx} style={{minHeight:72,padding:"6px",borderBottom:"1px solid var(--border)",borderRight:"1px solid var(--border)",background:"var(--surface)",display:"flex",flexDirection:"column",gap:4}}>
+                {ds.map(sh=>{
+                  const isC=conflicts.has(sh.id);
+                  return <div key={sh.id} onClick={()=>openEdit(sh)}
+                    style={{borderRadius:6,padding:"4px 8px",background:isC?"var(--accent2-light)":sh.status==="pending"?"var(--warn-light)":"var(--accent-light)",border:`1px solid ${isC?"var(--accent2)":sh.status==="pending"?"var(--warn)":"transparent"}`,cursor:role==="manager"?"pointer":"default"}}
+                    onMouseEnter={e=>{if(role==="manager")e.currentTarget.style.opacity="0.7";}}
+                    onMouseLeave={e=>{e.currentTarget.style.opacity="1";}}>
+                    <div style={{fontSize:10,fontFamily:"'JetBrains Mono',monospace",fontWeight:500,color:isC?"var(--accent2)":sh.status==="pending"?"#9a6200":"var(--accent)"}}>{sh.start}–{sh.end}</div>
+                    {isC&&<div style={{fontSize:9,color:"var(--accent2)",fontWeight:600}}>⚠ CONFLICT</div>}
+                    {sh.status==="pending"&&!isC&&<div style={{fontSize:9,color:"#9a6200"}}>pending</div>}
+                  </div>;
+                })}
+              </div>;
+            })}
+          </React.Fragment>
+        ))}
+      </div>
+    </div>
+
+    <Dlg open={!!modal} onClose={()=>setModal(null)} title={modal?.shift?`Edit Shift — ${modal?FULL_DAYS[modal.day]:""}`:  `Add Shift — ${modal?FULL_DAYS[modal.day]:""}`}>
+      <div style={{display:"flex",flexDirection:"column",gap:14}}>
+        <div><Lbl>Employee</Lbl>
+          <Sel value={form.employeeId} onChange={e=>setForm(f=>({...f,employeeId:e.target.value}))}>
+            <option value="">Select employee...</option>
+            {employees.filter(e=>e.status==="active").map(e=><option key={e.id} value={e.id}>{e.name} — {e.role}</option>)}
+          </Sel>
+        </div>
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12}}>
+          <div><Lbl>Start Time</Lbl><Inp type="time" value={form.start} onChange={e=>setForm(f=>({...f,start:e.target.value}))}/></div>
+          <div><Lbl>End Time</Lbl><Inp type="time" value={form.end} onChange={e=>setForm(f=>({...f,end:e.target.value}))}/></div>
+        </div>
+        <div><Lbl>Role</Lbl>
+          <Sel value={form.role} onChange={e=>setForm(f=>({...f,role:e.target.value}))}>
+            {["Server","Cook","Host","Bartender","Manager"].map(r=><option key={r}>{r}</option>)}
+          </Sel>
+        </div>
+        <div style={{display:"flex",gap:10,marginTop:4}}>
+          <button onClick={save} style={{flex:1,padding:"10px",background:"var(--accent)",color:"#fff",borderRadius:8,fontWeight:600,fontSize:13}}>{modal?.shift?"Save Changes":"Add Shift"}</button>
+          {modal?.shift&&<button onClick={()=>{del(modal.shift.id);setModal(null);}} style={{padding:"10px 16px",background:"var(--accent2-light)",color:"var(--accent2)",borderRadius:8,fontWeight:600,fontSize:13,border:"1px solid var(--accent2)"}}>Delete</button>}
+        </div>
+      </div>
+    </Dlg>
+  </div>;
+}
+
+// ── Roster ──
+function Roster({employees,setEmployees,shifts}){
+  const [modal,setModal]=useState(false);
+  const [form,setForm]=useState({name:"",role:"Server"});
+  const COLORS=["#2d6a4f","#e76f51","#264653","#f4a261","#6d6875","#457b9d"];
+
+  const add=()=>{
+    if(!form.name.trim())return;
+    const init=form.name.trim().split(" ").map(w=>w[0]).join("").toUpperCase().slice(0,2);
+    setEmployees(p=>[...p,{id:Date.now(),...form,avatar:init,color:COLORS[p.length%COLORS.length],status:"active"}]);
+    setForm({name:"",role:"Server"});
+    setModal(false);
+  };
+
+  return <div style={{flex:1,overflowY:"auto",padding:28}}>
+    <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:24}}>
+      <div>
+        <h2 style={{fontSize:18,fontWeight:700,letterSpacing:"-0.02em"}}>Employee Roster</h2>
+        <p style={{fontSize:12,color:"var(--muted)",marginTop:2}}>{employees.filter(e=>e.status==="active").length} active staff</p>
+      </div>
+      <button onClick={()=>setModal(true)} style={{padding:"8px 16px",background:"var(--accent)",color:"#fff",borderRadius:8,fontWeight:600,fontSize:13}}>+ Add Employee</button>
+    </div>
+
+    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(280px,1fr))",gap:14}}>
+      {employees.map(emp=>{
+        const es=shifts.filter(s=>s.employeeId===emp.id);
+        const hrs=es.reduce((a,s)=>a+(toMins(s.end)-toMins(s.start))/60,0);
+        return <div key={emp.id} style={{background:"var(--surface)",border:"1px solid var(--border)",borderRadius:12,padding:"18px 20px",boxShadow:"var(--shadow)",opacity:emp.status==="inactive"?0.5:1}}>
+          <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:14}}>
+            <Av emp={emp} size={42}/>
+            <div>
+              <div style={{fontWeight:600,fontSize:15}}>{emp.name}</div>
+              <div style={{fontSize:12,color:"var(--muted)"}}>{emp.role}</div>
+            </div>
+            <Chip label={emp.status} color={emp.status==="active"?"var(--accent)":"var(--muted)"} bg={emp.status==="active"?"var(--accent-light)":"var(--surface2)"} style={{marginLeft:"auto"}}/>
+          </div>
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
+            {[["Shifts",es.length],["Hours",`${hrs.toFixed(0)}h`]].map(([l,v])=>(
+              <div key={l} style={{background:"var(--surface2)",borderRadius:8,padding:"10px 12px"}}>
+                <div style={{fontSize:10,color:"var(--muted)",fontFamily:"'JetBrains Mono',monospace",textTransform:"uppercase",letterSpacing:"0.06em",marginBottom:4}}>{l}</div>
+                <div style={{fontSize:18,fontWeight:700}}>{v}</div>
+              </div>
+            ))}
+          </div>
+        </div>;
+      })}
+    </div>
+
+    <Dlg open={modal} onClose={()=>setModal(false)} title="Add Employee">
+      <div style={{display:"flex",flexDirection:"column",gap:14}}>
+        <div><Lbl>Full Name</Lbl><Inp value={form.name} onChange={e=>setForm(f=>({...f,name:e.target.value}))} placeholder="e.g. Sarah Chen"/></div>
+        <div><Lbl>Role</Lbl>
+          <Sel value={form.role} onChange={e=>setForm(f=>({...f,role:e.target.value}))}>
+            {["Server","Cook","Host","Bartender","Manager"].map(r=><option key={r}>{r}</option>)}
+          </Sel>
+        </div>
+        <button onClick={add} style={{padding:"10px",background:"var(--accent)",color:"#fff",borderRadius:8,fontWeight:600,fontSize:13,marginTop:4}}>Add to Roster</button>
+      </div>
+    </Dlg>
+  </div>;
+}
+
+// ── Availability ──
+function Availability({employees,avail,setAvail,role}){
+  const [sel,setSel]=useState(1);
+  const viewId=role==="employee"?1:sel;
+  const active=employees.filter(e=>e.status==="active");
+
+  const toggle=(empId,day)=>{
+    setAvail(p=>({...p,[empId]:{...p[empId],[day]:!p[empId]?.[day]}}));
+  };
+
+  const emp=employees.find(e=>e.id===viewId);
+
+  return <div style={{flex:1,overflowY:"auto",padding:28}}>
+    <div style={{marginBottom:24}}>
+      <h2 style={{fontSize:18,fontWeight:700,letterSpacing:"-0.02em"}}>Availability</h2>
+      <p style={{fontSize:12,color:"var(--muted)",marginTop:2}}>{role==="manager"?"Manage employee availability":"Set your availability for the week"}</p>
+    </div>
+
+    {role==="manager"&&(
+      <div style={{display:"flex",gap:8,marginBottom:24,flexWrap:"wrap"}}>
+        {active.map(e=>(
+          <button key={e.id} onClick={()=>setSel(e.id)} style={{display:"flex",alignItems:"center",gap:8,padding:"7px 14px",borderRadius:8,border:"1px solid var(--border)",background:sel===e.id?"var(--surface)":"transparent",boxShadow:sel===e.id?"var(--shadow)":undefined,fontWeight:sel===e.id?600:400,fontSize:13,transition:"all 0.15s"}}>
+            <Av emp={e} size={22}/>{e.name.split(" ")[0]}
+          </button>
+        ))}
+      </div>
+    )}
+
+    {emp&&<div style={{background:"var(--surface)",border:"1px solid var(--border)",borderRadius:12,overflow:"hidden",boxShadow:"var(--shadow)",maxWidth:700}}>
+      <div style={{padding:"16px 20px",borderBottom:"1px solid var(--border)",display:"flex",alignItems:"center",gap:12}}>
+        <Av emp={emp} size={32}/>
+        <div><div style={{fontWeight:600,fontSize:14}}>{emp.name}</div><div style={{fontSize:11,color:"var(--muted)"}}>{emp.role}</div></div>
+      </div>
+      <div style={{padding:20}}>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(7,1fr)",gap:10}}>
+          {FULL_DAYS.map((day,i)=>{
+            const a=avail[viewId]?.[i]??true;
+            return <button key={day} onClick={()=>toggle(viewId,i)} style={{padding:"14px 8px",borderRadius:10,textAlign:"center",border:`2px solid ${a?"var(--accent)":"var(--border)"}`,background:a?"var(--accent-light)":"var(--surface2)",transition:"all 0.15s"}}>
+              <div style={{fontSize:11,fontWeight:600,color:a?"var(--accent)":"var(--muted)",marginBottom:8}}>{DAYS[i]}</div>
+              <div style={{fontSize:18}}>{a?"✓":"✕"}</div>
+              <div style={{fontSize:10,color:a?"var(--accent)":"var(--muted)",marginTop:6,fontFamily:"'JetBrains Mono',monospace"}}>{a?"available":"off"}</div>
+            </button>;
+          })}
+        </div>
+      </div>
+    </div>}
+  </div>;
+}
+
+// ── Approvals ──
+function Approvals({shifts,setShifts,employees}){
+  const pending=shifts.filter(s=>s.status==="pending");
+  const approve=id=>setShifts(p=>p.map(s=>s.id===id?{...s,status:"approved"}:s));
+  const reject= id=>setShifts(p=>p.filter(s=>s.id!==id));
+  const approveAll=()=>setShifts(p=>p.map(s=>s.status==="pending"?{...s,status:"approved"}:s));
+
+  return <div style={{flex:1,overflowY:"auto",padding:28}}>
+    <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:24}}>
+      <div>
+        <h2 style={{fontSize:18,fontWeight:700,letterSpacing:"-0.02em"}}>Pending Approvals</h2>
+        <p style={{fontSize:12,color:"var(--muted)",marginTop:2}}>{pending.length} shifts awaiting review</p>
+      </div>
+      {pending.length>0&&<button onClick={approveAll} style={{padding:"8px 16px",background:"var(--accent)",color:"#fff",borderRadius:8,fontWeight:600,fontSize:13}}>Approve All</button>}
+    </div>
+
+    {pending.length===0
+      ?<div style={{textAlign:"center",padding:"60px 0",color:"var(--muted)"}}>
+          <div style={{fontSize:40,marginBottom:12}}>✓</div>
+          <div style={{fontWeight:600,fontSize:16}}>All caught up!</div>
+          <div style={{fontSize:13,marginTop:4}}>No pending shifts to review.</div>
+        </div>
+      :<div style={{display:"flex",flexDirection:"column",gap:10}}>
+        {pending.map(sh=>{
+          const emp=employees.find(e=>e.id===sh.employeeId);
+          if(!emp)return null;
+          return <div key={sh.id} style={{background:"var(--surface)",border:"1px solid var(--border)",borderRadius:12,padding:"16px 20px",display:"flex",alignItems:"center",gap:16,boxShadow:"var(--shadow)"}}>
+            <Av emp={emp} size={40}/>
+            <div style={{flex:1}}>
+              <div style={{fontWeight:600,fontSize:14}}>{emp.name}</div>
+              <div style={{fontSize:12,color:"var(--muted)",marginTop:2}}>{FULL_DAYS[sh.day]} · {sh.start}–{sh.end} · {sh.role}</div>
+            </div>
+            <Chip label="pending" color="#9a6200" bg="var(--warn-light)"/>
+            <div style={{display:"flex",gap:8}}>
+              <button onClick={()=>approve(sh.id)} style={{padding:"7px 16px",background:"var(--accent-light)",color:"var(--accent)",border:"1px solid var(--accent)",borderRadius:7,fontWeight:600,fontSize:12}}>Approve</button>
+              <button onClick={()=>reject(sh.id)} style={{padding:"7px 16px",background:"var(--accent2-light)",color:"var(--accent2)",border:"1px solid var(--accent2)",borderRadius:7,fontWeight:600,fontSize:12}}>Reject</button>
+            </div>
+          </div>;
+        })}
+      </div>
+    }
+  </div>;
+}
+
+// ── App ──
+function App(){
+  const [view,setView]=useState("dashboard");
+  const [role,setRole]=useState("manager");
+  const [shifts,setShifts]=useState(SHIFTS_INIT);
+  const [employees,setEmployees]=useState(EMPLOYEES);
+  const [avail,setAvail]=useState(AVAIL_INIT);
+
+  const conflicts=detectConflicts(shifts);
+  const pending=shifts.filter(s=>s.status==="pending").length;
+
+  const screen={
+    dashboard: <Dashboard shifts={shifts} employees={employees} conflicts={conflicts} pending={pending}/>,
+    schedule:  <Schedule shifts={shifts} setShifts={setShifts} employees={employees} conflicts={conflicts} role={role}/>,
+    roster:    <Roster employees={employees} setEmployees={setEmployees} shifts={shifts}/>,
+    availability:<Availability employees={employees} avail={avail} setAvail={setAvail} role={role}/>,
+    approvals: <Approvals shifts={shifts} setShifts={setShifts} employees={employees}/>,
+  };
+
+  return <div style={{display:"flex",height:"100vh",overflow:"hidden"}}>
+    <Sidebar view={view} setView={setView} role={role} setRole={setRole} pending={pending}/>
+    <main style={{flex:1,display:"flex",flexDirection:"column",overflow:"hidden"}}>
+      {screen[view]||screen.dashboard}
+    </main>
+  </div>;
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>
